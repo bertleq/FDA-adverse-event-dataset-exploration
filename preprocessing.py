@@ -4,10 +4,11 @@ import os
 import pickle
 from collections import Counter
 from sklearn.model_selection import train_test_split
+import regex as re
 
 # Configuration
-DATA_DIR = '/Users/quentinhubert/Downloads/faers_ascii_2025q1/ASCII'
-OUTPUT_DIR = '/Users/quentinhubert/Downloads/faers_ascii_2025q1/processed'
+DATA_DIR = '../ASCII'
+OUTPUT_DIR = 'processed'
 MIN_FREQ = 5  # Minimum frequency for a token to be included
 
 def load_data(file_name, cols, dtypes=None):
@@ -66,13 +67,9 @@ def preprocess_drug():
     df = load_data('DRUG25Q1.txt', cols)
     
     # Clean drug names
-    df['drugname'] = df['drugname'].astype(str).str.upper().str.strip()
+    df['drugname'] = df['drugname'].astype(str).str.upper().str.strip().apply(lambda x : re.sub(r'^[A-Z]{1,3}_', "",x))
     
-    # Filter for Primary Suspect (PS) or Secondary Suspect (SS) if desired, 
-    # but user asked for "drugs" generally. We will include role in token.
-    # e.g. DRUG_PS_ASPIRIN
-    
-    df['token'] = 'DRUG_' + df['role_cod'].astype(str) + '_' + df['drugname']
+    df['token'] = 'DRUG_' + df['drugname']
     
     # Group by primaryid and deduplicate tokens
     grouped = df.groupby('primaryid')['token'].apply(lambda x: list(set(x))).reset_index()
@@ -119,7 +116,7 @@ def build_vocab(all_tokens):
     counter = Counter([t for sublist in all_tokens for t in sublist])
     # Filter rare tokens
     filtered_items = [t for t, c in counter.items() if c >= MIN_FREQ]
-    vocab = {t: i+1 for i, t in enumerate(filtered_items)} # 0 is padding
+    vocab = {t: i+2 for i, t in enumerate(filtered_items)} # 0 is padding and 1 is MASK
     vocab['<UNK>'] = len(vocab) + 1
     return vocab
 
